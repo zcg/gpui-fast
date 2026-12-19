@@ -79,17 +79,19 @@ impl Window {
     }
 }
 
-/// The transformation a glyph painted now carries.
+/// The transformation a glyph painted now carries: the current element
+/// transformation composed with any glyph transformation.
 pub(crate) fn current(window: &Window) -> TransformationMatrix {
-    window
+    let glyph = window
         .fast_glyph_transformation
         .0
-        .unwrap_or_else(TransformationMatrix::unit)
+        .unwrap_or_else(TransformationMatrix::unit);
+    window.element_transformation().compose(glyph)
 }
 
 /// Whether glyphs painted now are transformed.
 pub(crate) fn is_transformed(window: &Window) -> bool {
-    window.fast_glyph_transformation.0.is_some()
+    current(window) != TransformationMatrix::unit()
 }
 
 /// Whether a glyph in `font_id` at `font_size` painted now is rendered with

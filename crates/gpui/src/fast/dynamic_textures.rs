@@ -378,6 +378,7 @@ pub(crate) fn paint(
         corner_radii: Default::default(),
         tile,
         opacity: window.element_opacity(),
+        transformation: crate::TransformationMatrix::unit(),
     });
 
     Ok(())

@@ -1595,6 +1595,7 @@ pub struct Window {
     pub(crate) rendered_entity_stack: Vec<EntityId>,
     pub(crate) element_offset_stack: Vec<Point<Pixels>>,
     pub(crate) element_opacity: f32,
+    pub(crate) element_transformation: TransformationMatrix,
     pub(crate) content_mask_stack: Vec<ContentMask<Pixels>>,
     pub(crate) requested_autoscroll: Option<Bounds<Pixels>>,
     /// The [`TextInputConfiguration`] most recently forwarded to the platform
@@ -2811,6 +2812,7 @@ impl Window {
             element_offset_stack: Vec::new(),
             content_mask_stack: Vec::new(),
             element_opacity: 1.0,
+            element_transformation: TransformationMatrix::unit(),
             requested_autoscroll: None,
             last_text_input_configuration: None,
             focused_text_input: None,
@@ -5257,6 +5259,29 @@ impl Window {
     /// Obtain the current element opacity. This method should only be called during the
     /// prepaint phase of element drawing.
     #[inline]
+    /// Paint everything `f` paints transformed by `transformation`, which is applied
+    /// before any transformation already in effect. The matrix works in window
+    /// coordinates in scaled pixels.
+    pub fn with_element_transformation<R>(
+        &mut self,
+        transformation: TransformationMatrix,
+        f: impl FnOnce(&mut Self) -> R,
+    ) -> R {
+        self.invalidator.debug_assert_paint_or_prepaint();
+        let previous = self.element_transformation;
+        self.element_transformation = previous.compose(transformation);
+        let result = f(self);
+        self.element_transformation = previous;
+        result
+    }
+
+    /// The transform painted primitives pick up (see
+    /// [`Self::with_element_transformation`]).
+    #[inline]
+    pub fn element_transformation(&self) -> TransformationMatrix {
+        self.element_transformation
+    }
+
     pub(crate) fn element_opacity(&self) -> f32 {
         self.invalidator.debug_assert_paint_or_prepaint();
         self.element_opacity
@@ -5538,6 +5563,7 @@ impl Window {
                 shape_corner_radii: corner_radii.scale(scale_factor),
                 inset: false.into(),
                 pad: 0,
+                transformation: self.element_transformation(),
             });
         }
     }
@@ -5583,6 +5609,7 @@ impl Window {
                 shape_corner_radii: hole_corner_radii.scale(scale_factor),
                 inset: true.into(),
                 pad: 0,
+                transformation: self.element_transformation(),
             });
         }
     }
@@ -5657,6 +5684,8 @@ impl Window {
             corner_radii,
             border_widths: snapped_border_widths,
             border_style: quad.border_style,
+            transformation: self.element_transformation(),
+            transformation_pad: [0; 2],
         };
         self.insert_quad(quad);
     }
@@ -6000,6 +6029,7 @@ impl Window {
                 content_mask: state.content_mask,
                 tile,
                 opacity: self.element_opacity,
+                transformation: self.element_transformation(),
             });
         }
         Ok(())
@@ -6079,7 +6109,7 @@ impl Window {
             content_mask,
             color: color.opacity(element_opacity),
             tile,
-            transformation,
+            transformation: self.element_transformation().compose(transformation),
         };
         match animation {
             Some(animation) => self
@@ -6210,6 +6240,7 @@ impl Window {
             corner_radii,
             tile: sub_tile,
             opacity,
+            transformation: self.element_transformation(),
         });
         Ok(())
     }

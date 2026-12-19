@@ -168,9 +168,15 @@ fn borderless(w: &Edges<ScaledPixels>) -> bool {
     w.top.is_zero() && w.right.is_zero() && w.bottom.is_zero() && w.left.is_zero()
 }
 
+fn unit(t: &gpui::TransformationMatrix) -> bool {
+    let unit = gpui::TransformationMatrix::unit();
+    t.rotation_scale == unit.rotation_scale && t.translation == unit.translation
+}
+
 /// Whether `quad` paints every pixel of its rectangle opaquely.
 pub(crate) fn is_occluder(quad: &Quad) -> bool {
-    square(&quad.corner_radii)
+    unit(&quad.transformation)
+        && square(&quad.corner_radii)
         && quad
             .background
             .as_solid()
@@ -181,7 +187,7 @@ pub(crate) fn is_occluder(quad: &Quad) -> bool {
 /// Whether `sprite` covers its rectangle as its pixels do: drawn at full
 /// opacity with square corners.
 fn is_image_occluder(sprite: &PolychromeSprite) -> bool {
-    sprite.opacity >= 1.0 && square(&sprite.corner_radii)
+    unit(&sprite.transformation) && sprite.opacity >= 1.0 && square(&sprite.corner_radii)
 }
 
 /// `bounds` within `mask`, its own edges (not the mask's) moved in by
@@ -283,10 +289,14 @@ impl Occlusion {
     }
 
     pub(crate) fn hides_quad(&self, quad: &Quad) -> bool {
-        self.hides(quad.order, &Rect::reached(&quad.bounds, &quad.content_mask))
+        unit(&quad.transformation)
+            && self.hides(quad.order, &Rect::reached(&quad.bounds, &quad.content_mask))
     }
 
     pub(crate) fn hides_shadow(&self, shadow: &gpui::Shadow) -> bool {
+        if !unit(&shadow.transformation) {
+            return false;
+        }
         // As the shadow vertex shader: an inset shadow stays in its
         // element; a drop shadow's tail reaches 3 blur radii out.
         let rect = if shadow.inset == true.into() {
@@ -307,17 +317,15 @@ impl Occlusion {
         content_mask: &ContentMask<ScaledPixels>,
         transformation: &gpui::TransformationMatrix,
     ) -> bool {
-        let unit = gpui::TransformationMatrix::unit();
-        transformation.rotation_scale == unit.rotation_scale
-            && transformation.translation == unit.translation
-            && self.hides(order, &Rect::reached(bounds, content_mask))
+        unit(transformation) && self.hides(order, &Rect::reached(bounds, content_mask))
     }
 
     pub(crate) fn hides_sprite(&self, sprite: &gpui::PolychromeSprite) -> bool {
-        self.hides(
-            sprite.order,
-            &Rect::reached(&sprite.bounds, &sprite.content_mask),
-        )
+        unit(&sprite.transformation)
+            && self.hides(
+                sprite.order,
+                &Rect::reached(&sprite.bounds, &sprite.content_mask),
+            )
     }
 }
 
