@@ -601,6 +601,7 @@ pub(crate) fn insert_tile_quads(
                         ),
                     },
                 },
+                transformation: crate::TransformationMatrix::unit(),
             });
         }
     }
