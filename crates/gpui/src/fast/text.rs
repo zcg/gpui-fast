@@ -1141,6 +1141,7 @@ fn resolve_font_uncached(text_system: &crate::TextSystem, font: &crate::Font) ->
     for fallback in &text_system.fallback_font_stack {
         let as_asked = crate::Font {
             features: font.features.clone(),
+            fallbacks: font.fallbacks.clone(),
             ..fallback.clone()
         };
         if let Some(font_id) = cached_font_id(text_system, &as_asked, font, &mut font_error) {
